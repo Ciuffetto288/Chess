@@ -1,0 +1,70 @@
+@using ChessEngine
+
+<div class="player-strip @(IsActive ? "active" : null) @(InCheck ? "in-check" : null)">
+    <span class="color-chip @(Color == Color.White ? "white" : "black")"
+          aria-hidden="true"></span>
+
+    <div class="player-identity">
+        <div class="player-name-line">
+            <span class="player-name">@Name</span>
+            @if (IsThinking)
+            {
+                <span class="thinking"><span class="thinking-dot"></span>sta pensando</span>
+            }
+        </div>
+        @if (ShowColorLabel || InCheck)
+        {
+            <span class="player-color">
+                @if (ShowColorLabel)
+                {
+                    @(Color == Color.White ? "Bianco" : "Nero")
+                }
+                @if (InCheck)
+                {
+                    <span class="check-tag">scacco</span>
+                }
+            </span>
+        }
+    </div>
+
+    <div class="captured-row" aria-label="Pezzi catturati">
+        @foreach (var piece in CapturedPieces)
+        {
+            <img class="mini-piece"
+                 src="@ChessSymbols.Asset(piece)"
+                 alt=""
+                 title="@ChessSymbols.PieceName(piece)" />
+        }
+    </div>
+
+    @if (Advantage > 0)
+    {
+        <span class="advantage">+@Advantage</span>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public Color Color { get; set; }
+
+    [Parameter]
+    public string Name { get; set; } = string.Empty;
+
+    [Parameter]
+    public bool IsActive { get; set; }
+
+    [Parameter]
+    public bool IsThinking { get; set; }
+
+    [Parameter]
+    public bool InCheck { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<Piece> CapturedPieces { get; set; } = Array.Empty<Piece>();
+
+    [Parameter]
+    public int Advantage { get; set; }
+
+    [Parameter]
+    public bool ShowColorLabel { get; set; } = true;
+}

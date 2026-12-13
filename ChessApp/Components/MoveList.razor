@@ -1,0 +1,70 @@
+@using ChessEngine
+
+@if (ViewPly is { } viewPly)
+{
+    <div class="review-bar">
+        <button type="button" class="review-button" @onclick="() => Review.InvokeAsync(0)">Inizio</button>
+        <button type="button" class="review-button" disabled="@(viewPly <= 0)" @onclick="() => Review.InvokeAsync(viewPly - 1)">‹</button>
+        <span class="review-counter">@viewPly / @Ply</span>
+        <button type="button" class="review-button" disabled="@(viewPly >= Ply)" @onclick="() => Review.InvokeAsync(viewPly + 1)">›</button>
+        <button type="button" class="review-button is-live" @onclick="() => ExitReview.InvokeAsync()">Live</button>
+    </div>
+}
+
+<div class="move-columns" aria-hidden="true">
+    <span></span>
+    <span>Bianco</span>
+    <span>Nero</span>
+</div>
+
+<div class="move-list">
+    @if (Ply == 0)
+    {
+        <div class="empty-state">
+            <strong>Nessuna mossa</strong>
+            <span>La scacchiera è pronta.</span>
+        </div>
+    }
+    else
+    {
+        @for (var i = 0; i < Ply; i += 2)
+        {
+            var whitePly = i + 1;
+            var blackPly = i + 2;
+            var whiteSan = History[i].San;
+            var blackSan = i + 1 < Ply ? History[i + 1].San : null;
+            <div class="move-row">
+                <span class="move-number">@(i / 2 + 1).</span>
+                <button type="button" class="@MoveCss(whitePly)" @onclick="() => Review.InvokeAsync(whitePly)">@whiteSan</button>
+                @if (blackSan is not null)
+                {
+                    <button type="button" class="@MoveCss(blackPly)" @onclick="() => Review.InvokeAsync(blackPly)">@blackSan</button>
+                }
+                else
+                {
+                    <span class="move-placeholder"></span>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<MoveRecord> History { get; set; } = Array.Empty<MoveRecord>();
+
+    [Parameter]
+    public int Ply { get; set; }
+
+    [Parameter]
+    public int? ViewPly { get; set; }
+
+    [Parameter]
+    public EventCallback<int> Review { get; set; }
+
+    [Parameter]
+    public EventCallback ExitReview { get; set; }
+
+    private string MoveCss(int ply) =>
+        (ViewPly ?? Ply) == ply ? "move-button active" : "move-button";
+}

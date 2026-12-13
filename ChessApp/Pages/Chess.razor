@@ -1,0 +1,292 @@
+@page "/"
+@using ChessEngine
+
+<PageTitle>Scacchi</PageTitle>
+
+@{
+    var status = Status;
+}
+
+<div class="app">
+    <header class="topbar">
+        <a class="brand" href="/" aria-label="Scacchi">
+            <img class="brand-icon" src="pieces/cburnett/bN.svg" alt="" />
+            <span>Scacchi</span>
+        </a>
+
+        <nav class="topbar-actions" aria-label="Impostazioni">
+            <button type="button"
+                    class="audio-toggle @(_soundEnabled ? "is-on" : null)"
+                    title="@(_soundEnabled ? "Disattiva i suoni" : "Attiva i suoni")"
+                    aria-pressed="@(_soundEnabled ? "true" : "false")"
+                    @onclick="ToggleSoundAsync">
+                <span class="audio-status" aria-hidden="true"></span>
+                <span>Suoni</span>
+            </button>
+        </nav>
+    </header>
+
+    <main class="game-layout">
+        <section class="board-area" aria-label="Partita di scacchi">
+            <PlayerBar Color="@TopColor"
+                       Name="@PlayerName(TopColor)"
+                       IsActive="@IsActiveColor(TopColor)"
+                       IsThinking="@IsThinkingFor(TopColor)"
+                       InCheck="@IsInCheckDisplay(TopColor)"
+                       CapturedPieces="@CapturedPieces(TopColor)"
+                       Advantage="@MaterialAdvantage(TopColor)"
+                       ShowColorLabel="@(_mode == GameMode.Computer)" />
+
+            <ChessBoard Pieces="@DisplayBoard"
+                        Flipped="@(_orientation == Color.Black)"
+                        SelectedSquare="_selectedSquare"
+                        LegalMoves="_legalMoves"
+                        LastMove="DisplayLastMove"
+                        CheckSquare="DisplayCheckSquare"
+                        Interactive="DisplayInteractive"
+                        SideToMove="DisplaySideToMove"
+                        SquareClicked="OnSquareClicked"
+                        MoveDropped="OnMoveDropped" />
+
+            <PlayerBar Color="@BottomColor"
+                       Name="@PlayerName(BottomColor)"
+                       IsActive="@IsActiveColor(BottomColor)"
+                       IsThinking="@IsThinkingFor(BottomColor)"
+                       InCheck="@IsInCheckDisplay(BottomColor)"
+                       CapturedPieces="@CapturedPieces(BottomColor)"
+                       Advantage="@MaterialAdvantage(BottomColor)"
+                       ShowColorLabel="@(_mode == GameMode.Computer)" />
+
+            <div class="board-controls">
+                <div class="control-group" aria-label="Cronologia">
+                    <button type="button" class="control-button" disabled="@(!CanUndoNow)" @onclick="UndoMove">
+                        Indietro
+                    </button>
+                    <button type="button" class="control-button" disabled="@(!CanRedoNow)" @onclick="RedoMove">
+                        Avanti
+                    </button>
+                </div>
+
+                <div class="control-group" aria-label="Vista">
+                    <button type="button" class="control-button" @onclick="ToggleOrientation">
+                        Ruota
+                    </button>
+                    @if (IsReviewing)
+                    {
+                        <button type="button" class="control-button is-live" @onclick="ExitReview">
+                            Live
+                        </button>
+                    }
+                </div>
+            </div>
+        </section>
+
+        <aside class="sidebar" aria-label="Pannello della partita">
+            <section class="game-panel">
+                <div class="panel-heading">
+                    <h2>Partita</h2>
+                    <button type="button" class="quiet-button" @onclick="OpenNewGame">
+                        Nuova partita
+                    </button>
+                </div>
+
+                <div class="game-status @status.CssClass" aria-live="polite">
+                    <span class="status-label">@status.Label</span>
+                    <div class="status-title">@status.Title</div>
+                    @if (!string.IsNullOrWhiteSpace(status.Detail))
+                    {
+                        <p class="status-detail">@status.Detail</p>
+                    }
+                    <div class="status-meta">@NewGameSummary</div>
+                </div>
+            </section>
+
+            <section class="moves-panel">
+                <div class="panel-heading">
+                    <h2>Mosse</h2>
+                    <span class="ply-count">@_game.Ply</span>
+                </div>
+
+                <MoveList History="_game.History"
+                          Ply="_game.Ply"
+                          ViewPly="_viewPly"
+                          Review="ReviewPly"
+                          ExitReview="ExitReview" />
+
+                <div class="game-actions">
+                    <button type="button" class="secondary-button" disabled="@(!CanResign)" @onclick="AskResign">
+                        Abbandona
+                    </button>
+                    <button type="button" class="secondary-button" disabled="@(!CanDrawOffer)" @onclick="OfferDraw">
+                        Patta
+                    </button>
+                </div>
+            </section>
+
+            <p class="credit">
+                Pezzi: <a href="pieces/cburnett/LICENSE.txt" target="_blank" rel="noopener">Colin M. L. Burnett</a>
+                · CC BY-SA 3.0
+            </p>
+        </aside>
+    </main>
+</div>
+
+@if (_dialog == AppDialog.NewGame)
+{
+    <div class="modal-backdrop" @onclick="CloseDialogs">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="new-game-title" @onclick:stopPropagation="true">
+            <div class="modal-head">
+                <h2 id="new-game-title">Nuova partita</h2>
+                <button type="button" class="icon-close" aria-label="Chiudi" @onclick="CloseDialogs">&times;</button>
+            </div>
+
+            <fieldset class="option-group">
+                <legend>Modalità</legend>
+                <div class="segmented">
+                    <button type="button"
+                            class="segment @(_selectedMode == GameMode.TwoPlayers ? "is-active" : null)"
+                            aria-pressed="@(_selectedMode == GameMode.TwoPlayers ? "true" : "false")"
+                            @onclick="() => _selectedMode = GameMode.TwoPlayers">
+                        Due giocatori
+                    </button>
+                    <button type="button"
+                            class="segment @(_selectedMode == GameMode.Computer ? "is-active" : null)"
+                            aria-pressed="@(_selectedMode == GameMode.Computer ? "true" : "false")"
+                            @onclick="() => _selectedMode = GameMode.Computer">
+                        Computer
+                    </button>
+                </div>
+            </fieldset>
+
+            @if (_selectedMode == GameMode.Computer)
+            {
+                <fieldset class="option-group">
+                    <legend>Colore</legend>
+                    <div class="segmented three">
+                        <button type="button"
+                                class="segment @(_selectedColor == ColorChoice.White ? "is-active" : null)"
+                                aria-pressed="@(_selectedColor == ColorChoice.White ? "true" : "false")"
+                                @onclick="() => _selectedColor = ColorChoice.White">
+                            Bianco
+                        </button>
+                        <button type="button"
+                                class="segment @(_selectedColor == ColorChoice.Black ? "is-active" : null)"
+                                aria-pressed="@(_selectedColor == ColorChoice.Black ? "true" : "false")"
+                                @onclick="() => _selectedColor = ColorChoice.Black">
+                            Nero
+                        </button>
+                        <button type="button"
+                                class="segment @(_selectedColor == ColorChoice.Random ? "is-active" : null)"
+                                aria-pressed="@(_selectedColor == ColorChoice.Random ? "true" : "false")"
+                                @onclick="() => _selectedColor = ColorChoice.Random">
+                            Casuale
+                        </button>
+                    </div>
+                </fieldset>
+
+                <fieldset class="option-group">
+                    <legend>Difficoltà</legend>
+                    <div class="segmented three">
+                        <button type="button"
+                                class="segment @(_selectedDifficulty == DifficultyLevel.Easy ? "is-active" : null)"
+                                aria-pressed="@(_selectedDifficulty == DifficultyLevel.Easy ? "true" : "false")"
+                                @onclick="() => _selectedDifficulty = DifficultyLevel.Easy">
+                            Facile
+                        </button>
+                        <button type="button"
+                                class="segment @(_selectedDifficulty == DifficultyLevel.Medium ? "is-active" : null)"
+                                aria-pressed="@(_selectedDifficulty == DifficultyLevel.Medium ? "true" : "false")"
+                                @onclick="() => _selectedDifficulty = DifficultyLevel.Medium">
+                            Media
+                        </button>
+                        <button type="button"
+                                class="segment @(_selectedDifficulty == DifficultyLevel.Hard ? "is-active" : null)"
+                                aria-pressed="@(_selectedDifficulty == DifficultyLevel.Hard ? "true" : "false")"
+                                @onclick="() => _selectedDifficulty = DifficultyLevel.Hard">
+                            Difficile
+                        </button>
+                    </div>
+                </fieldset>
+            }
+
+            @if (_game.Ply > 0 && !EffectiveGameOver)
+            {
+                <p class="modal-note">La partita attuale verrà sostituita.</p>
+            }
+
+            <div class="modal-actions">
+                <button type="button" class="secondary-button" @onclick="CloseDialogs">Annulla</button>
+                <button type="button" class="primary-button" @onclick="StartNewGame">Crea partita</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_dialog == AppDialog.Promotion)
+{
+    <div class="modal-backdrop" @onclick="CloseDialogs">
+        <div class="modal promotion-modal" role="dialog" aria-modal="true" aria-labelledby="promotion-title" @onclick:stopPropagation="true">
+            <div class="modal-head">
+                <h2 id="promotion-title">Promuovi il pedone</h2>
+                <button type="button" class="icon-close" aria-label="Chiudi" @onclick="CloseDialogs">&times;</button>
+            </div>
+            <div class="promotion-options">
+                @foreach (var type in new[] { PieceType.Queen, PieceType.Rook, PieceType.Bishop, PieceType.Knight })
+                {
+                    <button type="button" class="promotion-choice" @onclick="() => ChoosePromotion(type)">
+                        <img class="promotion-piece" src="@ChessSymbols.Asset(type, _promotionColor)" alt="" />
+                        <span>@ChessSymbols.PieceName(type)</span>
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@if (_dialog == AppDialog.Resign)
+{
+    <div class="modal-backdrop" @onclick="CloseDialogs">
+        <div class="modal confirm-modal" role="dialog" aria-modal="true" aria-labelledby="resign-title" @onclick:stopPropagation="true">
+            <div class="modal-head">
+                <h2 id="resign-title">Abbandonare la partita?</h2>
+                <button type="button" class="icon-close" aria-label="Chiudi" @onclick="CloseDialogs">&times;</button>
+            </div>
+            <p class="modal-intro">
+                @if (_mode == GameMode.Computer)
+                {
+                    <span>La vittoria sarà assegnata al computer.</span>
+                }
+                else
+                {
+                    <span>La vittoria sarà assegnata al @(ColorName(_game.SideToMove).ToLowerInvariant()).</span>
+                }
+            </p>
+            <div class="modal-actions">
+                <button type="button" class="secondary-button" @onclick="CloseDialogs">Annulla</button>
+                <button type="button" class="danger-button" @onclick="ConfirmResign">Abbandona</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_dialog == AppDialog.Draw)
+{
+    <div class="modal-backdrop" @onclick="CloseDialogs">
+        <div class="modal confirm-modal" role="dialog" aria-modal="true" aria-labelledby="draw-title" @onclick:stopPropagation="true">
+            <div class="modal-head">
+                <h2 id="draw-title">Patta concordata?</h2>
+                <button type="button" class="icon-close" aria-label="Chiudi" @onclick="CloseDialogs">&times;</button>
+            </div>
+            <p class="modal-intro">La partita terminerà in parità.</p>
+            <div class="modal-actions">
+                <button type="button" class="secondary-button" @onclick="CloseDialogs">Annulla</button>
+                <button type="button" class="primary-button" @onclick="ConfirmDraw">Conferma</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_toast is not null)
+{
+    <div class="toast" role="status">@_toast</div>
+}

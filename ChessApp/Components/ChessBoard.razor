@@ -1,0 +1,122 @@
+@using ChessEngine
+
+<div class="board" role="grid" aria-label="Scacchiera">
+    @for (var row = 0; row < 8; row++)
+    {
+        var rank = Flipped ? row : 7 - row;
+        <div class="board-row" role="row">
+            @for (var col = 0; col < 8; col++)
+            {
+                var file = Flipped ? 7 - col : col;
+                var square = rank * 8 + file;
+                var piece = Pieces.Count > square ? Pieces[square] : null;
+                var isLight = ((file + rank) & 1) == 1;
+                var isTarget = IsTarget(square);
+                var isCapture = isTarget && (piece is not null || IsEnPassantTarget(square));
+                var canDrag = Interactive && piece is { } draggable && draggable.Color == SideToMove;
+                <div class="square @(isLight ? "light" : "dark") @(IsLastMove(square) ? "last-move" : null) @(SelectedSquare == square ? "selected" : null) @(CheckSquare == square ? "check" : null) @(isTarget ? "target" : null) @(isCapture ? "capture-target" : null)"
+                     role="gridcell"
+                     aria-label="@SquareLabel(square, piece)"
+                     @onclick="() => OnSquareClicked(square)"
+                     @ondrop="() => OnDrop(square)"
+                     @ondragover:preventDefault>
+                    @if (piece is { } current)
+                    {
+                        <span class="piece"
+                              draggable="@(canDrag ? "true" : "false")"
+                              @ondragstart="() => OnDragStarted(square)"
+                              @ondragend="() => _dragFrom = null">
+                            <img src="@ChessSymbols.Asset(current)" alt="" draggable="false" />
+                        </span>
+                    }
+                    @if (row == 7)
+                    {
+                        <span class="coord file">@((char)('a' + file))</span>
+                    }
+                    @if (col == 0)
+                    {
+                        <span class="coord rank">@(rank + 1)</span>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private int? _dragFrom;
+
+    [Parameter]
+    public IReadOnlyList<Piece?> Pieces { get; set; } = new Piece?[64];
+
+    [Parameter]
+    public bool Flipped { get; set; }
+
+    [Parameter]
+    public int? SelectedSquare { get; set; }
+
+    [Parameter]
+    public IReadOnlyList<Move> LegalMoves { get; set; } = Array.Empty<Move>();
+
+    [Parameter]
+    public Move? LastMove { get; set; }
+
+    [Parameter]
+    public int? CheckSquare { get; set; }
+
+    [Parameter]
+    public bool Interactive { get; set; }
+
+    [Parameter]
+    public Color SideToMove { get; set; }
+
+    [Parameter]
+    public EventCallback<int> SquareClicked { get; set; }
+
+    [Parameter]
+    public EventCallback<(int From, int To)> MoveDropped { get; set; }
+
+    private bool IsTarget(int square) =>
+        SelectedSquare is { } from
+        && LegalMoves.Any(move => move.From == from && move.To == square);
+
+    private bool IsEnPassantTarget(int square) =>
+        SelectedSquare is { } from
+        && LegalMoves.Any(move =>
+            move.From == from
+            && move.To == square
+            && move.Kind == MoveKind.EnPassant);
+
+    private bool IsLastMove(int square) =>
+        LastMove is { } last && (last.From == square || last.To == square);
+
+    private static string SquareLabel(int square, Piece? piece) =>
+        piece is { } value
+            ? $"{Squares.Name(square)}, {ChessSymbols.PieceName(value)}"
+            : Squares.Name(square);
+
+    private void OnDragStarted(int square)
+    {
+        _dragFrom = square;
+        _ = SquareClicked.InvokeAsync(square);
+    }
+
+    private void OnDrop(int square)
+    {
+        if (!Interactive || _dragFrom is not { } from)
+        {
+            return;
+        }
+
+        _dragFrom = null;
+        _ = MoveDropped.InvokeAsync((from, square));
+    }
+
+    private void OnSquareClicked(int square)
+    {
+        if (Interactive)
+        {
+            _ = SquareClicked.InvokeAsync(square);
+        }
+    }
+}
