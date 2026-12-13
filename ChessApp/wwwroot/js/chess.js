@@ -33,7 +33,26 @@
         oscillator.stop(start + duration + 0.03);
     }
 
+    var themeKey = "chess-theme";
+
+    function currentTheme() {
+        return document.documentElement.dataset.theme === "light" ? "light" : "dark";
+    }
+
     window.chessApp = {
+        getTheme: function () {
+            return currentTheme();
+        },
+        setTheme: function (theme) {
+            var next = theme === "light" ? "light" : "dark";
+            document.documentElement.dataset.theme = next;
+            try {
+                localStorage.setItem(themeKey, next);
+            } catch (e) {
+                // localStorage non disponibile: il tema resta valido per la sessione.
+            }
+            return next;
+        },
         playSound: function (kind) {
             const context = getAudioContext();
             if (!context) {

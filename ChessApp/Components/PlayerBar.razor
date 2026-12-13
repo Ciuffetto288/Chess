@@ -1,8 +1,10 @@
 @using ChessEngine
 
 <div class="player-strip @(IsActive ? "active" : null) @(InCheck ? "in-check" : null)">
-    <span class="color-chip @(Color == Color.White ? "white" : "black")"
-          aria-hidden="true"></span>
+    <span class="player-avatar @(Color == Color.White ? "white" : "black")"
+          aria-hidden="true">
+        <img src="@ChessSymbols.Asset(PieceType.King, Color)" alt="" />
+    </span>
 
     <div class="player-identity">
         <div class="player-name-line">

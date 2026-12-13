@@ -56,6 +56,7 @@ public sealed partial class Chess : IDisposable
 
     private bool _isThinking;
     private bool _soundEnabled = true;
+    private bool _isDark = true;
     private bool _disposed;
     private int _gameVersion;
     private CancellationTokenSource? _aiCts;
@@ -705,6 +706,39 @@ public sealed partial class Chess : IDisposable
     {
         _dialog = AppDialog.None;
         _pendingPromotions.Clear();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            var theme = await Js.InvokeAsync<string>("chessApp.getTheme");
+            if ((theme == "dark") != _isDark)
+            {
+                _isDark = theme == "dark";
+                StateHasChanged();
+            }
+        }
+        catch
+        {
+        }
+    }
+
+    private async Task ToggleThemeAsync()
+    {
+        _isDark = !_isDark;
+        try
+        {
+            await Js.InvokeVoidAsync("chessApp.setTheme", _isDark ? "dark" : "light");
+        }
+        catch
+        {
+        }
     }
 
     private async Task ToggleSoundAsync()
