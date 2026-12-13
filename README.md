@@ -10,13 +10,13 @@ entirely on the client with no server or account required.
 
 Live demo: https://ciuffetto288.github.io/Chess/
 
-Games can be played locally by two players or against the computer, on either
-colour and at three difficulty levels. The engine implements the full laws of
-chess, including castling, en passant, promotion, and every standard draw
-condition, while the interface provides drag-and-drop and click-to-move,
-undo/redo, a full SAN move list with position review, and resignation or draw
-offers. A persistent light/dark theme, optional sound effects, and a
-responsive layout complete the application.
+You can play with a friend on the same device or against the computer. When
+playing against the computer, you can choose your color and one of three
+difficulty levels. All standard chess rules are supported, including
+castling, en passant, and pawn promotion. Pieces can be moved by clicking or
+dragging, and you can undo and redo moves, review previous positions, resign,
+or offer a draw. The app also includes a light/dark theme, optional sounds,
+and a responsive layout.
 
 ## Project structure
 
